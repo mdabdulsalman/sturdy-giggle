@@ -5,6 +5,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 from sklearn.feature_extraction.text import CountVectorizer
+from sklearn.linear_model import LogisticRegression
 from sklearn.naive_bayes import MultinomialNB
 from sklearn.pipeline import Pipeline
 
@@ -31,6 +32,7 @@ class Candidate:
 
 
 def candidates() -> list[Candidate]:
+    c_grid = np.logspace(-2, 3, 11)
     return [
         Candidate(
             "naive_bayes",
@@ -39,5 +41,23 @@ def candidates() -> list[Candidate]:
             Pipeline([("words", bag_of_words()), ("clf", MultinomialNB())]),
             {"clf__alpha": np.logspace(-3, 1, 9)},
             "clf__alpha",
+        ),
+        Candidate(
+            "logistic_ridge",
+            "Logistic regression, ridge penalty",
+            "discriminative",
+            Pipeline([("words", bag_of_words(binary=True)),
+                      ("clf", LogisticRegression(l1_ratio=0.0, solver="liblinear", max_iter=2000))]),
+            {"clf__C": c_grid},
+            "clf__C",
+        ),
+        Candidate(
+            "logistic_lasso",
+            "Logistic regression, LASSO penalty",
+            "discriminative",
+            Pipeline([("words", bag_of_words(binary=True)),
+                      ("clf", LogisticRegression(l1_ratio=1.0, solver="liblinear", max_iter=2000))]),
+            {"clf__C": c_grid},
+            "clf__C",
         ),
     ]
