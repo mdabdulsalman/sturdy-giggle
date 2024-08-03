@@ -1,4 +1,4 @@
-"""Compare the candidate classifiers, pick the best one and save it.
+"""Compare the candidate classifiers, pick one, choose its decision threshold and save everything.
 
 Run with:  python -m spamfilter.train
 """
@@ -12,7 +12,7 @@ import numpy as np
 import pandas as pd
 from sklearn.base import clone
 from sklearn.metrics import confusion_matrix, roc_auc_score
-from sklearn.model_selection import GridSearchCV, StratifiedKFold, train_test_split
+from sklearn.model_selection import GridSearchCV, StratifiedKFold, cross_val_predict, train_test_split
 
 from .data import load
 from .models import candidates
@@ -21,6 +21,7 @@ ROOT = Path(__file__).resolve().parent.parent
 MODEL_FILE = ROOT / "models" / "spam_model.joblib"
 REPORT_DIR = ROOT / "reports"
 SEED = 613
+MAX_HAM_FLAGGED = 0.005  # at most 1 in 200 real messages may be sent to the spam folder
 
 
 def rates(y_true, p_spam, threshold=0.5) -> dict:
@@ -32,6 +33,15 @@ def rates(y_true, p_spam, threshold=0.5) -> dict:
         "spam_caught": float(tp / (tp + fn)),
         "auc": float(roc_auc_score(y_true, p_spam)),
     }
+
+
+def pick_threshold(y, p_spam) -> float:
+    """Lowest threshold (most spam caught) that keeps the ham-flagged rate within budget."""
+    for t in np.linspace(0.01, 0.99, 99):
+        pred = p_spam >= t
+        if (pred & (y == 0)).sum() / (y == 0).sum() <= MAX_HAM_FLAGGED:
+            return float(round(t, 2))
+    return 0.99
 
 
 def main() -> None:
@@ -64,11 +74,17 @@ def main() -> None:
     best_name = results.name[0]
     best = fitted[best_name]
 
+    # Decision threshold from out-of-fold training predictions, never from the test set.
+    oof = cross_val_predict(clone(best), X_train, y_train, cv=folds, method="predict_proba")[:, 1]
+    threshold = pick_threshold(y_train, oof)
+    final_test = rates(y_test, best.predict_proba(X_test)[:, 1], threshold)
+    print(f"chosen: {best_name}, threshold {threshold}: {final_test}")
+
     # Refit the chosen model on all data for the app.
     final_model = clone(best).fit(df.text, df.spam)
     MODEL_FILE.parent.mkdir(exist_ok=True)
-    meta = {"name": best_name, "label": results.model[0], "threshold": 0.5,
-            "test_at_threshold": rates(y_test, best.predict_proba(X_test)[:, 1]), "n_messages": int(len(df))}
+    meta = {"name": best_name, "label": results.model[0], "threshold": threshold,
+            "test_at_threshold": final_test, "n_messages": int(len(df))}
     joblib.dump({"model": final_model, "meta": meta}, MODEL_FILE)
 
     REPORT_DIR.mkdir(parents=True, exist_ok=True)
