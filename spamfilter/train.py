@@ -19,6 +19,7 @@ from sklearn.metrics import confusion_matrix, roc_auc_score, roc_curve
 from sklearn.model_selection import GridSearchCV, StratifiedKFold, cross_val_predict, train_test_split
 
 from .data import load
+from .explain import display, top_words
 from .models import candidates
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -108,6 +109,9 @@ def main() -> None:
 
     plot_curves(curves)
     plot_roc(fitted, X_test, y_test)
+    plot_threshold(y_train, oof, threshold)
+    plot_top_words(final_model)
+    plot_confusion(y_test, best.predict_proba(X_test)[:, 1], threshold)
 
 
 def plot_curves(curves) -> None:
@@ -144,6 +148,52 @@ def plot_roc(fitted, X_test, y_test) -> None:
     ax.legend(fontsize=8, loc="lower right")
     fig.tight_layout()
     fig.savefig(FIG_DIR / "roc.png", dpi=150)
+    plt.close(fig)
+
+
+def plot_threshold(y, p, chosen) -> None:
+    ts = np.linspace(0.01, 0.99, 99)
+    flagged = [((p >= t) & (y == 0)).sum() / (y == 0).sum() for t in ts]
+    caught = [((p >= t) & (y == 1)).sum() / (y == 1).sum() for t in ts]
+    fig, ax = plt.subplots(figsize=(6, 3.8))
+    ax.plot(ts, caught, label="spam caught", color="#16a34a")
+    ax.plot(ts, flagged, label="real messages flagged", color="#dc2626")
+    ax.axvline(chosen, ls="--", color="black", lw=1)
+    ax.text(chosen + 0.01, 0.5, f"chosen threshold {chosen}", fontsize=8)
+    ax.set_xlabel("spam probability threshold")
+    ax.set_ylabel("share of messages")
+    ax.set_title("Threshold trade-off (out-of-fold training predictions)")
+    ax.legend(fontsize=8)
+    fig.tight_layout()
+    fig.savefig(FIG_DIR / "threshold.png", dpi=150)
+    plt.close(fig)
+
+
+def plot_top_words(model) -> None:
+    spam, ham = top_words(model, 12)
+    words = [display(w) for w, _ in ham[::-1]] + [display(w) for w, _ in spam[::-1]]
+    vals = [v for _, v in ham[::-1]] + [v for _, v in spam[::-1]]
+    fig, ax = plt.subplots(figsize=(6, 6))
+    ax.barh(words, vals, color=["#16a34a" if v < 0 else "#dc2626" for v in vals])
+    ax.axvline(0, color="black", lw=0.8)
+    ax.set_xlabel("log-odds towards spam")
+    ax.set_title("Words that move a message most")
+    fig.tight_layout()
+    fig.savefig(FIG_DIR / "top_words.png", dpi=150)
+    plt.close(fig)
+
+
+def plot_confusion(y, p, threshold) -> None:
+    cm = confusion_matrix(y, (p >= threshold).astype(int), labels=[0, 1])
+    fig, ax = plt.subplots(figsize=(4, 3.6))
+    ax.imshow(cm, cmap="Blues")
+    for (i, j), v in np.ndenumerate(cm):
+        ax.text(j, i, str(v), ha="center", va="center", color="white" if v > cm.max() / 2 else "black")
+    ax.set_xticks([0, 1], ["predicted ham", "predicted spam"])
+    ax.set_yticks([0, 1], ["actual ham", "actual spam"])
+    ax.set_title(f"Test set at threshold {threshold}")
+    fig.tight_layout()
+    fig.savefig(FIG_DIR / "confusion.png", dpi=150)
     plt.close(fig)
 
 
