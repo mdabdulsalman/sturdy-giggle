@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import html
+import json
 from pathlib import Path
 
 import joblib
@@ -9,7 +10,7 @@ import pandas as pd
 import streamlit as st
 
 from spamfilter.explain import display, explain, word_weights
-from spamfilter.train import MODEL_FILE, main as train
+from spamfilter.train import MODEL_FILE, REPORT_DIR, FIG_DIR, main as train
 
 st.set_page_config(page_title="SMS Spam Filter", page_icon="✉️", layout="wide")
 
@@ -51,7 +52,7 @@ st.caption(
     "(UCI SMS Spam Collection). Paste a message to see how it is scored and why."
 )
 
-check = st.container()
+check, compare, about = st.tabs(["Check a message", "Model comparison", "How it works"])
 
 with check:
     left, right = st.columns([3, 2])
@@ -97,3 +98,27 @@ with check:
                 st.dataframe(df.style.format({"log-odds": "{:+.2f}"}), hide_index=True, width="stretch")
             else:
                 st.caption("None of these words appear in the training vocabulary.")
+
+with compare:
+    results = pd.read_csv(REPORT_DIR / "results.csv")
+    pct = ["train_error", "cv_error", "test_error", "test_ham_flagged", "test_spam_caught"]
+    shown = results.copy()
+    for c in pct:
+        shown[c] = (shown[c] * 100).round(2).astype(str) + "%"
+    shown["test_auc"] = shown["test_auc"].round(4)
+    st.markdown("Six classifiers, each tuned by 5-fold cross-validation on the training split "
+                "and scored once on a held-out 20% test split (threshold 0.5).")
+    st.dataframe(shown, hide_index=True)
+    lasso = json.loads((REPORT_DIR / "lasso_words.json").read_text())
+    st.caption(f"The LASSO model keeps only {lasso['kept']} of {lasso['vocabulary']:,} words, with "
+               "almost the same error as ridge, which keeps all of them.")
+    a, b = st.columns(2)
+    a.image(str(FIG_DIR / "roc.png"))
+    b.image(str(FIG_DIR / "threshold.png"))
+    st.image(str(FIG_DIR / "cv_curves.png"))
+    a, b = st.columns(2)
+    a.image(str(FIG_DIR / "top_words.png"))
+    b.image(str(FIG_DIR / "confusion.png"))
+
+with about:
+    st.markdown((Path(__file__).parent / "docs" / "how-it-works.md").read_text(encoding="utf-8"))
