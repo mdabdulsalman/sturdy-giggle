@@ -12,9 +12,9 @@ HAM = ["see you at lunch", "are you coming home tonight", "thanks for the help t
 
 
 def test_normalise_replaces_numbers_links_and_prices():
-    out = normalise("Call 09061234567 or visit www.example.com to win £250 in 2 days")
+    out = normalise("Call 09061234567 or visit www.example.com to win £250 in 2 days &amp; more")
     assert "phonetoken" in out and "urltoken" in out and "moneytoken" in out and "numtoken" in out
-    assert "09061234567" not in out
+    assert "09061234567" not in out and "&amp;" not in out
 
 
 def test_message_stats_shape_and_flags():

@@ -7,6 +7,7 @@ Two views of a message are used:
 """
 from __future__ import annotations
 
+import html
 import re
 
 import numpy as np
@@ -21,6 +22,7 @@ NUM_RE = re.compile(r"\b\d+\b")
 
 def normalise(text: str) -> str:
     """Lower-case and replace URLs, prices, long numbers and other numbers with placeholder tokens."""
+    text = html.unescape(text)
     text = URL_RE.sub(" urltoken ", text)
     text = MONEY_RE.sub(" moneytoken ", text)
     text = PHONE_RE.sub(" phonetoken ", text)
