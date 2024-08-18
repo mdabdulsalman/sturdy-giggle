@@ -1,0 +1,12 @@
+{
+  "name": "logistic_ridge",
+  "label": "Logistic regression, ridge penalty",
+  "threshold": 0.13,
+  "test_at_threshold": {
+    "error_rate": 0.011594202898550725,
+    "ham_flagged": 0.00331858407079646,
+    "spam_caught": 0.9312977099236641,
+    "auc": 0.9851381476727691
+  },
+  "n_messages": 5171
+}
