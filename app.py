@@ -57,7 +57,9 @@ check, compare, about = st.tabs(["Check a message", "Model comparison", "How it 
 with check:
     left, right = st.columns([3, 2])
     with left:
-        choice = st.radio("Try an example", list(EXAMPLES), horizontal=True, index=None)
+        preset = st.query_params.get("example")
+        choice = st.radio("Try an example", list(EXAMPLES), horizontal=True,
+                          index=list(EXAMPLES).index(preset) if preset in EXAMPLES else None)
         text = st.text_area("Message", value=EXAMPLES.get(choice, ""), height=130,
                             placeholder="Paste or type a text message…")
     with right:

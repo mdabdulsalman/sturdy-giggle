@@ -8,6 +8,8 @@ Under the hood it compares six classic statistical-learning classifiers, tunes e
 cross-validation, and ships the best one with a decision threshold chosen so that real messages
 are almost never hidden.
 
+![The app scoring a fake delivery-fee scam](reports/figures/app.png)
+
 ## Results
 
 Each model was tuned by 5-fold cross-validation on 80% of the messages and scored once on the
